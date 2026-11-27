@@ -81,11 +81,13 @@ export class GameEngine {
       this.handleBlur
     );
 
-    this.canvas.addEventListener(
-      'wheel',
-      this.handleWheel,
-      { passive: false }
-    );
+   this.wheelTarget = this.canvas.parentElement || this.canvas;
+
+this.wheelTarget.addEventListener(
+  'wheel',
+  this.handleWheel,
+  { passive: false }
+);
 
     this.running = false;
 
