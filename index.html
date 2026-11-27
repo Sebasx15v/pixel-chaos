@@ -1,0 +1,340 @@
+
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101713">
+  <meta name="description" content="PIXEL CITY: CHAOS, un sandbox 2D de vista cenital en desarrollo.">
+
+  <title>PIXEL CITY: CHAOS</title>
+
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/main.js" defer></script>
+</head>
+
+<body>
+  <div class="app-shell" id="app">
+
+    <header class="topbar">
+      <a class="brand" href="#app" aria-label="PIXEL CITY: CHAOS">
+        <span class="brand-mark">PC</span>
+        <span class="brand-copy">
+          <strong>PIXEL CITY</strong>
+          <small>CHAOS / PROTOTYPE</small>
+        </span>
+      </a>
+
+      <div class="topbar-actions">
+        <span class="engine-status">
+          <i aria-hidden="true"></i>
+          MOTOR INICIALIZADO
+        </span>
+
+        <button
+          class="icon-button"
+          id="fullscreenBtn"
+          type="button"
+          aria-label="Activar pantalla completa"
+          title="Pantalla completa"
+        >⛶</button>
+      </div>
+    </header>
+
+    <main>
+      <section
+        class="stage-frame"
+        id="stageFrame"
+        aria-label="Vista del prototipo PIXEL CITY"
+      >
+
+        <canvas
+          id="gameCanvas"
+          width="960"
+          height="540"
+          aria-label="Vista cenital de una ciudad pixel art"
+        ></canvas>
+
+        <div class="scanlines" aria-hidden="true"></div>
+        <div class="stage-vignette" aria-hidden="true"></div>
+
+        <!-- MENU PRINCIPAL -->
+        <section
+          class="home-panel"
+          id="homePanel"
+          aria-labelledby="gameTitle"
+        >
+          <div class="hero-copy">
+
+            <p class="eyebrow">
+              <span class="pulse-dot"></span>
+              PROYECTO EN DESARROLLO / FASE 01
+            </p>
+
+            <h1 id="gameTitle">
+              PIXEL CITY
+              <span>CHAOS</span>
+            </h1>
+
+            <p class="hero-description">
+              Una ciudad vista desde arriba.
+              Un mundo abierto hecho de píxeles.
+              Esto apenas comienza.
+            </p>
+
+            <div class="hero-actions">
+              <button
+                class="button button-primary"
+                id="playBtn"
+                type="button"
+              >
+                <span>▶</span>
+                ENTRAR AL PROTOTIPO
+              </button>
+
+              <button
+                class="button button-secondary"
+                id="controlsBtn"
+                type="button"
+              >
+                VER CONTROLES PREVISTOS
+              </button>
+            </div>
+
+            <div class="hero-tags">
+              <span>VISTA CENITAL 2D</span>
+              <b>•</b>
+              <span>PIXEL ART</span>
+              <b>•</b>
+              <span>CHROMEBOOK READY</span>
+            </div>
+
+          </div>
+
+          <div class="build-stamp">
+            <span>BUILD</span>
+            <strong>0001</strong>
+            <small>FOUNDATION</small>
+          </div>
+        </section>
+
+        <!-- PROTOTIPO -->
+        <section
+          class="game-panel"
+          id="gamePanel"
+          aria-label="Prototipo iniciado"
+          hidden
+        >
+
+          <div class="game-topline">
+            <div class="status-chips">
+              <span class="chip chip-live">
+                ● PROTOTIPO ACTIVO
+              </span>
+
+              <span class="chip">
+                DISTRITO CENTRAL
+              </span>
+            </div>
+
+            <button
+              class="button button-small button-secondary"
+              id="pauseBtn"
+              type="button"
+            >
+              Ⅱ PAUSAR
+            </button>
+          </div>
+
+          <div class="game-bottomline">
+
+            <div class="prototype-card">
+              <p class="eyebrow">FASE 01 · MOTOR VISUAL</p>
+
+              <strong>Ciudad de prueba</strong>
+
+              <span>
+                El mapa jugable, el personaje y los NPC
+                se añadirán en las siguientes fases.
+              </span>
+            </div>
+
+            <div class="resolution-card">
+              <span>CANVAS</span>
+              <strong>960 × 540</strong>
+            </div>
+
+          </div>
+        </section>
+
+        <!-- PAUSA -->
+        <section
+          class="pause-overlay"
+          id="pauseOverlay"
+          aria-label="Juego pausado"
+          hidden
+        >
+          <div class="pause-card">
+
+            <p class="eyebrow">PIXEL CITY: CHAOS</p>
+
+            <h2>PAUSA</h2>
+
+            <p>El prototipo está detenido.</p>
+
+            <div class="pause-actions">
+              <button
+                class="button button-primary"
+                id="resumeBtn"
+                type="button"
+              >
+                CONTINUAR
+              </button>
+
+              <button
+                class="button button-secondary"
+                id="backToMenuBtn"
+                type="button"
+              >
+                VOLVER AL MENÚ
+              </button>
+            </div>
+
+          </div>
+        </section>
+
+      </section>
+
+      <div class="under-stage">
+
+        <div class="development-progress">
+          <div class="progress-label">
+            <span>DESARROLLO</span>
+            <strong>FASE 01 / 09</strong>
+          </div>
+
+          <div
+            class="progress-track"
+            role="progressbar"
+            aria-label="Progreso del desarrollo"
+            aria-valuemin="0"
+            aria-valuemax="9"
+            aria-valuenow="1"
+          >
+            <span></span>
+          </div>
+        </div>
+
+        <p class="under-note">
+          BASE DEL PROYECTO
+          <b>·</b>
+          SIN DESCARGAS
+          <b>·</b>
+          CÓDIGO ORGANIZADO
+        </p>
+
+      </div>
+    </main>
+
+    <footer class="footer">
+      <span>PIXEL CITY: CHAOS</span>
+      <span>HECHO PARA NAVEGADOR · HTML / CSS / JS</span>
+    </footer>
+
+  </div>
+
+  <!-- VENTANA DE CONTROLES -->
+  <dialog
+    class="controls-dialog"
+    id="controlsDialog"
+    aria-labelledby="controlsTitle"
+  >
+
+    <div class="dialog-heading">
+
+      <div>
+        <p class="eyebrow">ESQUEMA DE CONTROL</p>
+        <h2 id="controlsTitle">Cómo se jugará</h2>
+      </div>
+
+      <button
+        class="close-button"
+        id="closeControlsBtn"
+        type="button"
+        aria-label="Cerrar controles"
+      >×</button>
+
+    </div>
+
+    <div class="controls-grid">
+
+      <div class="control-tile">
+        <div class="key-cluster">
+          <kbd>W</kbd>
+          <span>
+            <kbd>A</kbd>
+            <kbd>S</kbd>
+            <kbd>D</kbd>
+          </span>
+        </div>
+
+        <div>
+          <strong>MOVIMIENTO</strong>
+          <small>Caminar en cuatro direcciones</small>
+        </div>
+      </div>
+
+      <div class="control-tile">
+        <div class="mouse-icon">⌖</div>
+        <div>
+          <strong>MOUSE</strong>
+          <small>Orientar al personaje hacia el cursor</small>
+        </div>
+      </div>
+
+      <div class="control-tile">
+        <div class="mouse-icon">◉</div>
+        <div>
+          <strong>CLIC IZQUIERDO</strong>
+          <small>Acción de disparo</small>
+        </div>
+      </div>
+
+      <div class="control-tile">
+        <div class="mouse-icon">◎</div>
+        <div>
+          <strong>CLIC DERECHO</strong>
+          <small>Apuntar</small>
+        </div>
+      </div>
+
+      <div class="control-tile">
+        <div class="key-single">
+          <kbd>ESC</kbd>
+        </div>
+        <div>
+          <strong>PAUSA</strong>
+          <small>Abrir o cerrar la pausa</small>
+        </div>
+      </div>
+
+    </div>
+
+    <p class="dialog-note">
+      Estos son los controles previstos. Se activarán cuando
+      construyamos el jugador y el sistema de combate.
+      En esta primera fase solo funcionan los botones del prototipo.
+    </p>
+
+  </dialog>
+
+  <div
+    class="toast"
+    id="toast"
+    role="status"
+    aria-live="polite"
+    hidden
+  ></div>
+
+</body>
+</html>
