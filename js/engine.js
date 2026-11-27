@@ -5,10 +5,13 @@ import {
   MAP_WIDTH,
   MAP_HEIGHT,
   SPAWN_POINT,
+  OBSTACLES,
   drawCity
 } from './map.js';
 
-import { isCircleBlocked } from './collisions.js';
+import { Player } from './player.js';
+import { WeaponSystem } from './weapons.js';
+import { CombatSystem } from './combat.js';
 
 export class GameEngine {
   constructor(canvas) {
@@ -17,6 +20,8 @@ export class GameEngine {
     }
 
     this.canvas = canvas;
+    this.stage = canvas.parentElement || canvas;
+
     this.ctx = canvas.getContext('2d', {
       alpha: false
     });
@@ -28,13 +33,12 @@ export class GameEngine {
     this.width = 960;
     this.height = 540;
 
-    this.active = false;
-    this.elapsed = 0;
+    this.canvas.width = this.width;
+    this.canvas.height = this.height;
 
-    this.lastFrame = 0;
-    this.rafId = null;
+    this.ctx.imageSmoothingEnabled = false;
 
-    this.keys = new Set();
+    // Mundo
 
     this.camera = new Camera(
       this.width,
@@ -43,28 +47,62 @@ export class GameEngine {
       MAP_HEIGHT
     );
 
-    this.camera.centerOn(
+    // Jugador
+
+    this.player = new Player(
       SPAWN_POINT.x,
       SPAWN_POINT.y
     );
 
-    this.spawnBlocked = isCircleBlocked(
-      SPAWN_POINT.x,
-      SPAWN_POINT.y,
-      10
+    this.camera.centerOn(
+      this.player.x,
+      this.player.y
     );
 
-    this.canvas.width = this.width;
-    this.canvas.height = this.height;
+    // Combate
 
-    this.ctx.imageSmoothingEnabled = false;
+    this.weapons = new WeaponSystem(this.player);
+    this.combat = new CombatSystem();
+
+    // Estado
+
+    this.active = false;
+    this.running = false;
+
+    this.lastFrame = 0;
+
+    this.keys = new Set();
+
+    this.mouseDown = false;
+    this.aiming = false;
+
+    this.pointer = {
+      x: this.width / 2,
+      y: this.height / 2
+    };
+
+    this.spawnBlocked = this.isBlocked(
+      this.player.x,
+      this.player.y
+    );
+
+    // Métodos enlazados
 
     this.handleKeyDown = this.handleKeyDown.bind(this);
     this.handleKeyUp = this.handleKeyUp.bind(this);
-    this.handleBlur = this.handleBlur.bind(this);
-    this.handleWheel = this.handleWheel.bind(this);
 
-    this.handleFullscreen = this.handleFullscreen.bind(this);
+    this.handleBlur = this.handleBlur.bind(this);
+
+    this.handlePointerMove = this.handlePointerMove.bind(this);
+    this.handlePointerDown = this.handlePointerDown.bind(this);
+    this.handlePointerUp = this.handlePointerUp.bind(this);
+
+    this.handleWheel = this.handleWheel.bind(this);
+    this.handleContextMenu = this.handleContextMenu.bind(this);
+
+    this.frame = this.frame.bind(this);
+
+    // Eventos de teclado
 
     window.addEventListener(
       'keydown',
@@ -81,34 +119,78 @@ export class GameEngine {
       this.handleBlur
     );
 
-   this.wheelTarget = this.canvas.parentElement || this.canvas;
+    // Eventos del mouse
 
-this.wheelTarget.addEventListener(
-  'wheel',
-  this.handleWheel,
-  { passive: false }
-);
+    this.stage.addEventListener(
+      'pointermove',
+      this.handlePointerMove
+    );
 
-    this.running = false;
+    this.stage.addEventListener(
+      'pointerdown',
+      this.handlePointerDown
+    );
 
-    this.frame = this.frame.bind(this);
+    window.addEventListener(
+      'pointerup',
+      this.handlePointerUp
+    );
+
+    this.stage.addEventListener(
+      'wheel',
+      this.handleWheel,
+      { passive: false }
+    );
+
+    this.stage.addEventListener(
+      'contextmenu',
+      this.handleContextMenu
+    );
   }
 
-  // ==================================
-  // ACTIVAR O DESACTIVAR EL JUEGO
-  // ==================================
+  // =================================
+  // ESTADO DEL MOTOR
+  // =================================
 
   setActive(value) {
     this.active = Boolean(value);
 
     if (!this.active) {
       this.keys.clear();
+      this.mouseDown = false;
+      this.aiming = false;
     }
   }
 
-  // ==================================
+  // =================================
+  // COMPROBAR OBSTÁCULOS
+  // =================================
+
+  isBlocked(x, y) {
+    return OBSTACLES.some(obstacle => {
+      const nearestX = Math.max(
+        obstacle.x,
+        Math.min(x, obstacle.x + obstacle.w)
+      );
+
+      const nearestY = Math.max(
+        obstacle.y,
+        Math.min(y, obstacle.y + obstacle.h)
+      );
+
+      const dx = x - nearestX;
+      const dy = y - nearestY;
+
+      return (
+        dx * dx + dy * dy <
+        this.player.radius * this.player.radius
+      );
+    });
+  }
+
+  // =================================
   // TECLADO
-  // ==================================
+  // =================================
 
   handleKeyDown(event) {
     if (!this.active) return;
@@ -116,14 +198,12 @@ this.wheelTarget.addEventListener(
     const key = event.key.toLowerCase();
 
     const movementKeys = [
-      'w',
-      'a',
-      's',
-      'd',
+      'w', 'a', 's', 'd',
       'arrowup',
       'arrowdown',
       'arrowleft',
-      'arrowright'
+      'arrowright',
+      'shift'
     ];
 
     if (movementKeys.includes(key)) {
@@ -138,171 +218,322 @@ this.wheelTarget.addEventListener(
 
   handleBlur() {
     this.keys.clear();
+
+    this.mouseDown = false;
+    this.aiming = false;
   }
 
-  // ==================================
-  // ZOOM CON RUEDA DEL MOUSE
-  // ==================================
+  // =================================
+  // POSICIÓN DEL MOUSE
+  // =================================
+
+  handlePointerMove(event) {
+    const rect = this.canvas.getBoundingClientRect();
+
+    if (!rect.width || !rect.height) return;
+
+    this.pointer.x = Math.max(
+      0,
+      Math.min(
+        this.width,
+        (event.clientX - rect.left) * this.width / rect.width
+      )
+    );
+
+    this.pointer.y = Math.max(
+      0,
+      Math.min(
+        this.height,
+        (event.clientY - rect.top) * this.height / rect.height
+      )
+    );
+  }
+
+  // =================================
+  // CLICK IZQUIERDO Y DERECHO
+  // =================================
+
+  handlePointerDown(event) {
+    if (!this.active) return;
+
+    const target = event.target;
+
+    // No disparar al pulsar botones de la interfaz
+
+    if (
+      target &&
+      typeof target.closest === 'function' &&
+      target.closest('button, a, dialog')
+    ) {
+      return;
+    }
+
+    if (event.button === 0) {
+      this.mouseDown = true;
+      event.preventDefault();
+    }
+
+    if (event.button === 2) {
+      this.aiming = true;
+      event.preventDefault();
+    }
+  }
+
+  handlePointerUp(event) {
+    if (event.button === 0) {
+      this.mouseDown = false;
+    }
+
+    if (event.button === 2) {
+      this.aiming = false;
+    }
+  }
+
+  handleContextMenu(event) {
+    if (this.active) {
+      event.preventDefault();
+    }
+  }
+
+  // =================================
+  // ZOOM
+  // =================================
 
   handleWheel(event) {
     if (!this.active) return;
 
     event.preventDefault();
 
-    const direction = event.deltaY < 0 ? 1 : -1;
+    const amount = event.deltaY < 0
+      ? 0.08
+      : -0.08;
 
-    this.camera.zoomBy(direction * 0.08);
+    this.camera.zoomBy(amount);
   }
 
-  // ==================================
-  // MOVIMIENTO PROVISIONAL DE CÁMARA
-  // ==================================
+  // =================================
+  // ACTUALIZACIÓN
+  // =================================
 
-  updateCamera(deltaTime) {
-    if (!this.active) return;
+  update(deltaTime) {
+    // Mouse convertido a coordenadas del mundo
 
-    let dx = 0;
-    let dy = 0;
+    const aimPoint = this.camera.screenToWorld(
+      this.pointer.x,
+      this.pointer.y
+    );
 
-    if (this.keys.has('w') || this.keys.has('arrowup')) {
-      dy -= 1;
-    }
+    // Movimiento del jugador y orientación
 
-    if (this.keys.has('s') || this.keys.has('arrowdown')) {
-      dy += 1;
-    }
+    this.player.update(
+      deltaTime,
+      this.keys,
+      aimPoint,
+      this.aiming
+    );
 
-    if (this.keys.has('a') || this.keys.has('arrowleft')) {
-      dx -= 1;
-    }
+    // Cámara siguiendo al jugador
 
-    if (this.keys.has('d') || this.keys.has('arrowright')) {
-      dx += 1;
-    }
+    this.camera.follow(
+      this.player,
+      deltaTime,
+      9
+    );
 
-    // Evitar que la diagonal sea más rápida
+    // Actualizar proyectiles
 
-    const length = Math.hypot(dx, dy);
+    this.combat.update(
+      this.weapons,
+      deltaTime
+    );
 
-    if (length > 0) {
-      dx /= length;
-      dy /= length;
+    // Disparo continuo mientras se mantiene el clic
 
-      this.camera.pan(
-        dx,
-        dy,
-        deltaTime
-      );
+    if (this.mouseDown) {
+      this.combat.fire(this.weapons);
     }
   }
 
-  // ==================================
-  // MARCADOR DE INICIO
-  // ==================================
+  // =================================
+  // HUD
+  // =================================
 
-  drawSpawnMarker() {
+  drawHUD() {
     const ctx = this.ctx;
-
-    const x = SPAWN_POINT.x;
-    const y = SPAWN_POINT.y;
 
     ctx.save();
 
-    const color = this.spawnBlocked
-      ? '#ff6257'
-      : '#c4f58b';
+    // Panel de vida
 
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 3;
+    ctx.fillStyle = 'rgba(7, 13, 9, 0.88)';
+    ctx.fillRect(13, 13, 215, 67);
 
-    ctx.beginPath();
-    ctx.arc(x, y, 19, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.strokeStyle = 'rgba(204, 229, 200, 0.2)';
+    ctx.strokeRect(13, 13, 215, 67);
 
-    ctx.fillStyle = color;
+    ctx.fillStyle = '#e4eee0';
+    ctx.font = 'bold 11px monospace';
 
-    ctx.fillRect(x - 3, y - 15, 6, 30);
-    ctx.fillRect(x - 15, y - 3, 30, 6);
+    ctx.fillText('PLAYER', 24, 33);
 
-    ctx.font = 'bold 12px monospace';
+    ctx.fillStyle = '#a9baaa';
+    ctx.fillText(
+      `HP ${this.player.health}/${this.player.maxHealth}`,
+      24,
+      52
+    );
+
+    // Barra de vida
+
+    ctx.fillStyle = '#27392c';
+    ctx.fillRect(24, 60, 185, 7);
+
+    const healthWidth =
+      185 * (this.player.health / this.player.maxHealth);
+
+    ctx.fillStyle = '#94dc70';
+    ctx.fillRect(24, 60, healthWidth, 7);
+
+    // Información de arma
+
+    ctx.fillStyle = 'rgba(7, 13, 9, 0.88)';
+    ctx.fillRect(744, 13, 203, 48);
+
+    ctx.strokeStyle = 'rgba(204, 229, 200, 0.2)';
+    ctx.strokeRect(744, 13, 203, 48);
+
+    ctx.fillStyle = '#e8dfb0';
+    ctx.font = 'bold 11px monospace';
+
+    ctx.textAlign = 'right';
+
+    ctx.fillText(
+      this.weapons.stats.name,
+      935,
+      32
+    );
+
+    ctx.fillStyle = '#a9baaa';
+
+    ctx.fillText(
+      `DISPAROS: ${this.combat.shotsFired}`,
+      935,
+      49
+    );
+
+    // Modo de apuntado
+
+    ctx.fillStyle = this.aiming
+      ? '#e8db82'
+      : '#a9baaa';
+
     ctx.textAlign = 'center';
 
     ctx.fillText(
-      this.spawnBlocked
-        ? 'UBICACIÓN BLOQUEADA'
-        : 'PUNTO DE INICIO',
-      x,
-      y - 28
+      this.aiming ? 'PRECISION ON' : 'NORMAL',
+      480,
+      24
+    );
+
+    // Zoom
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#d8e6d2';
+
+    ctx.fillText(
+      `ZOOM ${this.camera.zoom.toFixed(2)}x`,
+      24,
+      101
     );
 
     ctx.restore();
   }
 
-  // ==================================
-  // INFORMACIÓN DE LA CÁMARA
-  // ==================================
+  // =================================
+  // MIRA DEL MOUSE
+  // =================================
 
-  drawCameraInfo() {
+  drawCrosshair() {
     const ctx = this.ctx;
-    const center = this.camera.getCenter();
+
+    const x = this.pointer.x;
+    const y = this.pointer.y;
+
+    const radius = this.aiming ? 7 : 10;
 
     ctx.save();
 
-    ctx.fillStyle = 'rgba(5, 12, 8, 0.82)';
-    ctx.fillRect(12, 495, 252, 30);
+    ctx.strokeStyle = this.aiming
+      ? '#ffe28b'
+      : '#ffffff';
 
-    ctx.font = '11px monospace';
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#bde6a7';
+    ctx.lineWidth = 1.5;
 
-    ctx.fillText(
-      `CAM X: ${Math.round(center.x)}  Y: ${Math.round(center.y)}`,
-      22,
-      514
-    );
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.stroke();
 
-    ctx.fillStyle = '#d8e5d5';
+    ctx.beginPath();
 
-    ctx.fillText(
-      `ZOOM: ${this.camera.zoom.toFixed(2)}x`,
-      280,
-      514
-    );
+    ctx.moveTo(x - radius - 5, y);
+    ctx.lineTo(x + radius + 5, y);
+
+    ctx.moveTo(x, y - radius - 5);
+    ctx.lineTo(x, y + radius + 5);
+
+    ctx.stroke();
 
     ctx.restore();
   }
 
-  // ==================================
+  // =================================
   // RENDERIZADO
-  // ==================================
+  // =================================
 
   render() {
     const ctx = this.ctx;
 
     ctx.fillStyle = '#344b38';
-    ctx.fillRect(0, 0, this.width, this.height);
+
+    ctx.fillRect(
+      0,
+      0,
+      this.width,
+      this.height
+    );
+
+    // Mundo
 
     ctx.save();
 
     this.camera.apply(ctx);
 
     drawCity(ctx);
-    this.drawSpawnMarker();
+
+    // Proyectiles
+
+    this.combat.draw(
+      this.weapons,
+      ctx
+    );
+
+    // Jugador encima del mapa
+
+    this.player.draw(ctx);
 
     ctx.restore();
 
+    // Interfaz por encima de la cámara
+
     if (this.active) {
-      this.drawCameraInfo();
+      this.drawHUD();
+      this.drawCrosshair();
     }
   }
 
-  // ==================================
-  // BUCLE PRINCIPAL
-  // ==================================
-
-  update(deltaTime) {
-    this.updateCamera(deltaTime);
-  }
+  // =================================
+  // BUCLE DEL MOTOR
+  // =================================
 
   frame(timestamp) {
     if (!this.running) return;
@@ -319,59 +550,25 @@ this.wheelTarget.addEventListener(
     this.lastFrame = timestamp;
 
     if (this.active) {
-      this.elapsed += deltaTime;
       this.update(deltaTime);
     }
 
     this.render();
 
-    this.rafId = requestAnimationFrame(this.frame);
+    requestAnimationFrame(this.frame);
   }
 
-  // ==================================
-  // INICIAR MOTOR
-  // ==================================
+  // =================================
+  // INICIAR
+  // =================================
 
   start() {
     if (this.running) return;
 
     this.running = true;
+
     this.lastFrame = 0;
 
-    this.rafId = requestAnimationFrame(this.frame);
-  }
-
-  // ==================================
-  // LIMPIEZA
-  // ==================================
-
-  destroy() {
-    this.running = false;
-
-    if (this.rafId !== null) {
-      cancelAnimationFrame(this.rafId);
-    }
-
-    this.keys.clear();
-
-    window.removeEventListener(
-      'keydown',
-      this.handleKeyDown
-    );
-
-    window.removeEventListener(
-      'keyup',
-      this.handleKeyUp
-    );
-
-    window.removeEventListener(
-      'blur',
-      this.handleBlur
-    );
-
-    this.canvas.removeEventListener(
-      'wheel',
-      this.handleWheel
-    );
+    requestAnimationFrame(this.frame);
   }
 }
